@@ -6,7 +6,7 @@ Kein Server, keine Abhängigkeiten, kein Build. Trainingsdaten liegen im Browser
 - `plan.js` Trainingslogik (Stufen, Tests, Empfehlung, Einheiten), ohne Oberfläche
 - `sync.js` Garmin über intervals.icu (lesen, Einheit auf die Uhr schicken)
 - `sicherung.js` automatische Sicherung als Kalendernotizen am 01.01.2026 in intervals.icu
-- `app.js`, `style.css` Oberfläche, `wissen.js` Hintergrund mit Quellen, `sw.js` offline
+- `app.js`, `style.css`, `bilder.js` Oberfläche (Schrift Figtree, OFL), `wissen.js` Hintergrund mit Quellen, `sw.js` offline
 
 ## Starten und testen
 

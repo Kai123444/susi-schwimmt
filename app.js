@@ -1,6 +1,7 @@
 import * as P from "./plan.js";
 import * as S from "./sync.js";
 import * as B from "./sicherung.js";
+import { ICO, see, ring } from "./bilder.js";
 import { WISSEN } from "./wissen.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -29,45 +30,67 @@ function aktuelleEinheit() {
 // ---------- Ansichten ----------
 const TABS = { heute: ["Heute", vHeute], verlauf: ["Verlauf", vVerlauf], rennen: ["Rennen", vRennen], wissen: ["Wissen", vWissen], mehr: ["Mehr", vMehr] };
 
-function zeige(fokus) {
+function zeige() {
   if (!db.start) { $("#nav").hidden = true; $("#app").innerHTML = vStart(); return; }
   $("#nav").hidden = false;
-  $("#nav").innerHTML = Object.entries(TABS).map(([id, [n]]) => `<button data-a="tab" data-id="${id}" ${id === tab ? 'aria-current="page"' : ""}>${n}</button>`).join("");
+  $("#nav").innerHTML = Object.entries(TABS).map(([id, [n]]) => `<button data-a="tab" data-id="${id}" ${id === tab ? 'aria-current="page"' : ""}><span>${ICO[id]}</span>${n}</button>`).join("");
   $("#app").innerHTML = TABS[tab][1]();
-  if (fokus) document.querySelector(fokus)?.focus();
 }
+
+const buehne = (inhalt, gross) => `<header class="buehne">${see(gross)}<div class="text">${inhalt}</div></header>`;
 
 function vStart() {
-  return `<div class="stapel"><div class="eng"><h1>Hallo Susi! 2000 m unter 40 Minuten.</h1><p class="leise">Du schwimmst, wann du Zeit und Lust hast. Die App weiß immer, welche Einheit als Nächstes passt. Feste Termine gibt es nicht.</p></div>
-  <form class="karte stapel" data-form="start"><h2>Was hast du an Ausrüstung?</h2><div>${["pullbuoy:Pullbuoy", "flossen:Flossen", "boje:Schwimmboje für den See"].map((x) => { const [i, n] = x.split(":"); return `<label class="haken"><input type="checkbox" name="${i}">${n}</label>`; }).join("")}</div>
-  <p class="leise klein">Nichts davon ist Pflicht. Deine Angaben bleiben auf diesem Handy, bis du intervals.icu verbindest. Wenn du gerade Schmerzen hast oder länger krank warst, kläre den Einstieg bitte ärztlich ab.</p>
-  <button class="knopf haupt-k ganz">Los geht's</button></form></div>`;
+  return `${buehne(`<div class="eng"><h1>Hallo Susi!</h1><p><strong>2000 m unter 40 Minuten.</strong></p></div>`, true)}<div class="blatt stapel"><p>Du schwimmst, wann du Zeit und Lust hast. Die App weiß immer, welche Einheit als Nächstes passt.</p>
+  <form class="stapel" data-form="start"><h2>Was hast du an Ausrüstung?</h2><div>${ausruestung((i) => `name="${i}"`)}</div>
+  <button class="knopf haupt-k ganz">Los geht's</button><p class="leise klein">Nichts davon ist Pflicht. Deine Angaben bleiben auf diesem Handy, bis du intervals.icu verbindest. Wenn du gerade Schmerzen hast oder länger krank warst, kläre den Einstieg bitte ärztlich ab.</p></form></div>`;
+}
+const ausruestung = (attr) => [["pullbuoy", "Pullbuoy"], ["flossen", "Flossen"], ["boje", "Schwimmboje für den See"]].map(([i, n]) => `<label class="haken"><input type="checkbox" ${attr(i)}>${n}</label>`).join("");
+
+const HAUPT = ["Hauptteil", "Test 1", "Test 2", "So weit du ruhig kommst"];
+// Aufbau als Balken: Breite = Zeit, Höhe = Tempo, hell = Hauptteil
+function aufbau(x, css) {
+  return `<div class="aufbau" role="img" aria-label="Aufbau der Einheit: ${esc(x.blocks.map((b) => b.titel).join(", "))}">${x.blocks.map((b) => b.saetze.map((z) => `<i class="${HAUPT.includes(b.titel) ? "h" : ""}" style="flex-grow:${Math.round((z.m * z.pace) / 100)};height:${Math.max(28, Math.min(100, 96 - (z.pace - css) * 3))}%"></i>`.repeat(z.n)).join("")).join("")}</div>`;
+}
+const satzHTML = (z) => `<div class="satz"><span class="menge">${z.n > 1 ? z.n + " × " : ""}${z.m} m</span><span class="rechts">${z.uebung ? "" : P.fmt((z.pace * z.m) / 100)}</span><p>${esc(z.was)}${z.pause ? `, <span class="leise">${z.pause} s Pause</span>` : ""}</p>${z.uebung ? `<button class="link" data-a="uebung" data-id="${z.uebung}">Übung ansehen</button>` : ""}</div>`;
+
+function wochenleiste() {
+  const w = P.wochenstart(heute());
+  return `<div class="tage">${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((n, i) => {
+    const d = P.plusTage(w, i), e = db.log.find((x) => x.datum === d);
+    return `<div class="${e ? "da t-" + e.typ : ""} ${d === heute() ? "heute" : ""}">${n}<i ${e ? `role="img" aria-label="${P.TYPEN[e.typ].name} geschwommen"` : ""}>${e ? ICO.haken : Number(d.slice(8))}</i></div>`;
+  }).join("")}</div>`;
 }
 
-const satzHTML = (x) => `<li><div class="menge">${x.n > 1 ? x.n + " × " : ""}${x.m} m</div><div><div>${esc(x.was)}</div><div class="leise klein zahl">${x.uebung ? "" : `${P.fmt((x.pace * x.m) / 100)} pro ${x.m} m`}${x.pause ? `${x.uebung ? "" : ", "}${x.pause} s Pause` : ""}</div>${x.uebung ? `<button class="link klein" data-a="uebung" data-id="${x.uebung}">Übung ansehen</button>` : ""}</div></li>`;
-
 function vHeute() {
-  const { e, typ, einheit: x } = aktuelleEinheit();
+  const { e, typ, einheit: x } = aktuelleEinheit(), T = P.TYPEN[typ];
   const offen = db.log.filter((l) => !l.gefuehl && P.tageZwischen(l.datum, heute()) <= 7);
-  const kreise = [0, 1, 2].map((i) => `<span class="bahn ${i < e.woche ? "voll" : ""} ${i === 2 ? "bonus" : ""}">${i < e.woche ? "✓" : ""}</span>`).join("");
+  const std = new Date().getHours(), gruss = std < 11 ? "Guten Morgen" : std < 18 ? "Hallo" : "Guten Abend";
+  if (e.phase.tage === 0) return `${buehne(`<div class="eng"><h1>Heute ist dein Rennen, Susi.</h1><p><strong>Die ersten 200 m bewusst ruhig. Du kannst das.</strong></p></div>`, true)}<div class="blatt stapel"><h2>Dein Rennplan</h2>${pacing()}</div>`;
+  const kopf = `<div class="eng"><p><strong>${e.phase.tage > 0 ? `Noch ${e.phase.tage} Tage bis zum Rennen` : `${gruss}, Susi`}</strong></p><h1>${e.woche >= 3 ? "Starke Woche!" : e.woche === 2 ? "Wochenziel geschafft" : e.woche === 1 ? "Eine geht noch, wenn du magst" : `${gruss}, Susi!`}</h1></div>${ring(e.woche)}`;
+  const mitte = x.blocks.find((b) => HAUPT.includes(b.titel)) || x.blocks.at(-2);
+  const boje = db.ort === "see" && !db.profil.boje ? `<p class="hinweis">Du hast noch keine Schwimmboje angegeben. Bitte besorg dir vor dem ersten Mal im See eine.</p>` : "";
+  const kalt = db.ort === "see" && !P.seeSaison(heute()) ? `<p class="hinweis">Der See ist jetzt sehr kalt. Ich empfehle bis Mai das Becken.</p>` : "";
+  return `${buehne(kopf)}<div class="blatt stapel">${wochenleiste()}
+  ${offen.map((l) => `<button class="bewerten" data-a="bearbeiten" data-id="${esc(l.id)}"><span><strong>Wie war's?</strong><br>${datumText(l.datum)}, ${m(l.meter || 0)} in ${P.fmt(l.sekunden || 0)}</span>${ICO.weiter}</button>`).join("")}
+  ${e.hinweise.map((h) => `<p class="hinweis">${esc(h)}</p>`).join("")}${kalt}${boje}
+  <section class="tafel t-${typ}"><span class="marke">${ICO[typ]}${typ === e.typ ? "Als Nächstes dran" : "Deine Wahl"}</span><h2>${esc(x.name)}</h2><p>${esc(typ !== e.typ ? T.zweck + "." : e.warum)}</p>
+  <div class="werte"><div><b>${x.meter.toLocaleString("de-DE")}</b><span>Meter</span></div><div><b data-min>${Math.round(x.sekunden / 60)}</b><span>Minuten</span></div><div><b>${P.fmt(mitte.saetze[0].pace)}</b><span>pro 100 m</span></div></div>
+  ${aufbau(x, e.stand.css)}<div class="stapel" style="gap:.6rem">${key() ? `<button class="knopf ganz" data-a="uhr">${ICO.uhr}Auf die Uhr schicken</button>` : ""}<button class="knopf ganz ${key() ? "rand" : ""}" data-a="eintragen">Geschwommen, eintragen</button></div></section>
+  <div class="chips" role="group" aria-label="Einheit anpassen"><button class="chip" data-a="anpassen">${ICO.ort}${db.ort === "see" ? "See" : "Becken"}</button><button class="chip" data-a="anpassen">${ICO.zeit}${db.modus === "wahl" ? db.minuten + " min" : "Vorgabe"}</button><button class="chip" data-a="anpassen">${ICO[typ]}${T.name}</button></div>
+  <section class="stapel"><h2>So läuft die Einheit</h2><ol class="ablauf">${x.blocks.map((b) => `<li class="${HAUPT.includes(b.titel) ? "h" : ""}"><h3>${esc(b.titel)}</h3>${b.saetze.map(satzHTML).join("")}</li>`).join("")}</ol>
+  ${x.tipps.length ? `<div class="karte"><h3>Denk dran</h3><ul style="margin-top:.5rem">${x.tipps.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</section>
+  ${key() ? syncZeile() : `<button class="knopf ganz" data-a="tab" data-id="mehr">${ICO.uhr}Garmin verbinden</button>`}</div>`;
+}
+function blattAnpassen(fokus) {
+  const { e, typ } = aktuelleEinheit();
   const taste = (a, id, an, n) => `<button data-a="${a}" data-id="${id}" aria-pressed="${an}">${n}</button>`;
   const typen = ["strecke", "tempo", "technik", ...(["test", "standort"].includes(e.typ) ? [e.typ] : [])];
-  const seeWarnung = db.ort === "see" && !P.seeSaison(heute()) ? `<p class="hinweis">Der See ist jetzt sehr kalt. Ich empfehle bis Mai das Becken.</p>` : "";
-  const boje = db.ort === "see" && !db.profil.boje ? `<p class="hinweis">Du hast noch keine Schwimmboje angegeben. Bitte besorg dir vor dem ersten Mal im See eine.</p>` : "";
-  if (e.phase.tage === 0) return `<div class="stapel"><h1>Heute ist dein Rennen, Susi.</h1>${pacing()}<p>Die ersten 200 m bewusst ruhig. Du kannst das.</p></div>`;
-  return `<div class="stapel"><header class="kopf"><div class="eng"><p class="leise klein">${e.phase.tage > 0 ? `Noch ${e.phase.tage} Tage, Phase ${e.phase.name}` : "Nach dem Rennen"}</p><h1>${e.woche >= 3 ? "Starke Woche!" : e.woche === 2 ? "Wochenziel geschafft" : "Bereit, wenn du es bist"}</h1></div><div class="woche" role="img" aria-label="${e.woche} von 2 Einheiten diese Woche, die dritte ist Bonus">${kreise}</div></header>
-  ${offen.map((l) => `<button class="karte eintrag" style="border:1px solid var(--linie);padding:1rem" data-a="bearbeiten" data-id="${esc(l.id)}"><span><strong>Wie war's?</strong><br><span class="leise">${datumText(l.datum)}, ${m(l.meter || 0)} in ${P.fmt(l.sekunden || 0)}</span></span><span aria-hidden="true">›</span></button>`).join("")}
-  ${e.hinweise.map((h) => `<p class="hinweis">${esc(h)}</p>`).join("")}
-  <div class="wahl" role="group" aria-label="Ort">${taste("ort", "becken", db.ort === "becken", "Becken")}${taste("ort", "see", db.ort === "see", "See")}</div>
-  <div class="wahl" role="group" aria-label="Dauer">${taste("dauer", "vorgabe", db.modus !== "wahl", "Vorgabe")}${[30, 45, 60].map((n) => taste("dauer", n, db.modus === "wahl" && db.minuten === n, n + " min")).join("")}</div>
-  ${seeWarnung}${boje}
-  <section class="tafel"><div class="reihe zwischen"><h2>${esc(x.name)}</h2><span class="zahl">${m(x.meter)}, ca. ${Math.round(x.sekunden / 60)} min</span></div>
-  <p class="leise">${esc(typWahl && typWahl !== e.typ ? P.TYPEN[typ].zweck + "." : e.warum)}</p>
-  <ol class="satzliste">${x.blocks.map((b) => b.saetze.map((s) => satzHTML(s).replace("<li>", `<li class="${["Hauptteil", "Test 1", "Test 2", "So weit du ruhig kommst"].includes(b.titel) ? "haupt" : ""}">`)).join("")).join("")}</ol>
-  ${x.tipps.length ? `<ul class="klein">${x.tipps.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-  <div class="stapel" style="margin-top:1.1rem;gap:.6rem">${key() ? `<button class="knopf haupt-k ganz" data-a="uhr">Auf die Uhr schicken</button>` : ""}<button class="knopf ${key() ? "" : "haupt-k"} ganz" data-a="eintragen">Geschwommen, eintragen</button></div></section>
-  <div class="eng"><p class="feldname">Lust auf etwas anderes?</p><div class="wahl" role="group" aria-label="Art der Einheit">${typen.map((t) => taste("typ", t, t === typ, P.TYPEN[t].name)).join("")}</div></div>
-  ${key() ? syncZeile() : `<button class="link" data-a="tab" data-id="mehr">Garmin verbinden</button>`}</div>`;
+  dialog(`<div class="stapel"><h1>Einheit anpassen</h1>
+  <div class="eng"><p class="feldname">Wo schwimmst du?</p><div class="wahl" role="group" aria-label="Ort">${taste("ort", "becken", db.ort === "becken", "Becken")}${taste("ort", "see", db.ort === "see", "See")}</div></div>
+  <div class="eng"><p class="feldname">Wie lange?</p><div class="wahl" role="group" aria-label="Dauer">${taste("dauer", "vorgabe", db.modus !== "wahl", "Vorgabe")}${[30, 45, 60].map((n) => taste("dauer", n, db.modus === "wahl" && db.minuten === n, n + " min")).join("")}</div></div>
+  <div class="eng"><p class="feldname">Worauf hast du Lust?</p><div class="wahl" role="group" aria-label="Art der Einheit">${typen.map((t) => taste("typ", t, t === typ, P.TYPEN[t].name)).join("")}</div><p class="leise klein">${P.TYPEN[typ].zweck}.${typ === e.typ ? " Das empfiehlt dir die App heute." : ""}</p></div>
+  <button class="knopf haupt-k ganz" data-a="zu">Fertig</button></div>`);
+  if (fokus) $(fokus, $("#dialog"))?.focus();
 }
 const syncZeile = () => `<div class="reihe zwischen"><span class="klein ${syncFehler ? "fehler" : "leise"}">${esc(syncFehler || (laeuft ? "Garmin wird abgeglichen …" : letzterSync ? "Mit Garmin abgeglichen" : ""))}</span><button class="link" data-a="sync" ${laeuft ? "disabled" : ""}>Jetzt abgleichen</button></div>`;
 
@@ -88,24 +111,27 @@ function linie(v) {
   const hi = Math.max(...v.map((x) => x.css), 124) + 3, lo = Math.min(...v.map((x) => x.css), 120) - 3;
   const X = (d) => li + 8 + (P.tageZwischen(t0, d) / sp) * (re - li - 8), Y = (c) => 12 + ((c - lo) / (hi - lo)) * (H - 24); // schneller = oben
   const pts = v.map((x) => [X(x.datum), Y(x.css), x]), [lx, ly, l] = pts.at(-1);
-  return `<svg class="chart" viewBox="0 0 ${B} ${H + 24}" role="img" aria-label="Dauertempo im Verlauf"><line x1="${li}" x2="${B}" y1="${Y(120)}" y2="${Y(120)}" stroke="var(--leise)" stroke-dasharray="4 4"/><text x="0" y="${Y(120) + 4}">2:00</text><path d="M${pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}" fill="none" stroke="var(--wasser)" stroke-width="2"/>${pts.map(([x, y, e]) => { const t = `${datumText(e.datum)}: ${P.fmt(e.css)} pro 100 m${e.quelle === "test" ? "" : " (geschätzt)"}`; return `<g data-tipp="${esc(t)}" tabindex="0" role="img" aria-label="${esc(t)}"><circle cx="${x}" cy="${y}" r="18" fill="transparent"/><circle cx="${x}" cy="${y}" r="5" fill="${e.quelle === "test" ? "var(--wasser)" : "var(--karte)"}" stroke="var(--wasser)" stroke-width="2"/></g>`; }).join("")}<text class="wert" x="${lx}" y="${ly > H - 30 ? ly - 12 : ly + 20}" text-anchor="end">${P.fmt(l.css)}</text><text x="${li}" y="${H + 18}">${datumText(t0, { day: "numeric", month: "short" })}</text>${v.length > 1 ? `<text x="${B}" y="${H + 18}" text-anchor="end">${datumText(l.datum, { day: "numeric", month: "short" })}</text>` : ""}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${B} ${H + 24}" role="img" aria-label="Dauertempo im Verlauf"><line x1="${li}" x2="${B}" y1="${Y(120)}" y2="${Y(120)}" stroke="var(--leise)" stroke-dasharray="4 4"/><text x="0" y="${Y(120) + 4}">2:00</text><path d="M${pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}" fill="none" stroke="var(--wasser)" stroke-width="2"/>${pts.map(([x, y, e]) => { const t = `${datumText(e.datum)}: ${P.fmt(e.css)} pro 100 m${e.quelle === "test" ? "" : " (geschätzt)"}`; return `<g data-tipp="${esc(t)}" tabindex="0" role="img" aria-label="${esc(t)}"><circle cx="${x}" cy="${y}" r="18" fill="transparent"/><circle cx="${x}" cy="${y}" r="5" fill="${e.quelle === "test" ? "var(--wasser)" : "var(--karte)"}" stroke="var(--wasser)" stroke-width="2"/></g>`; }).join("")}<text class="wert" x="${lx}" y="${ly > H - 40 ? ly - 12 : ly + 30}" text-anchor="end">${P.fmt(l.css)}</text><text x="${li}" y="${H + 18}">${datumText(t0, { day: "numeric", month: "short" })}</text>${v.length > 1 ? `<text x="${B}" y="${H + 18}" text-anchor="end">${datumText(l.datum, { day: "numeric", month: "short" })}</text>` : ""}</svg>`;
 }
 const GEF = { leicht: "leicht", passt: "genau richtig", hart: "sehr hart", abbruch: "abgebrochen" };
 
 function vVerlauf() {
-  const s = P.stand(db.log), w = wochenDaten(), l = [...s.log].reverse();
-  return `<div class="stapel"><h1>Dein Verlauf</h1>
-  <section class="karte"><h2>Am Stück kraulen</h2><p class="gross zahl" style="margin-top:.6rem">${s.laengste ? m(s.laengste) : "Noch offen"}</p><div class="leiter" role="img" aria-label="Trainingsstufe ${s.stufe + 1} von ${P.STUFEN.length}">${P.STUFEN.map((_, i) => `<span class="${i < s.stufe ? "da" : i === s.stufe ? "jetzt" : ""}"></span>`).join("")}</div><p class="leise klein">${s.laengste ? "Bisher längste Strecke ohne Pause. " : ""}Im Training übst du gerade ${s.strecke}-m-Stücke. Nach zwei guten Einheiten werden sie länger, bis 2000 m.</p></section>
-  <section class="karte"><h2>Dauertempo pro 100 m</h2>${s.verlauf.length ? linie(s.verlauf) + `<p class="tipp klein leise">Weiter oben ist schneller. Gestrichelt: dein Ziel.</p>` : `<p class="leise" style="margin-top:.5rem">Erscheint nach deinem ersten Schwimmen. Bis dahin rechnet die App mit angenommenen ${P.fmt(s.css)}.</p>`}</section>
-  <section class="karte"><h2>Meter pro Woche</h2>${balken(w)}<p class="tipp klein leise">Tippe auf eine Woche für Details.</p></section>
-  <section class="karte"><div class="reihe zwischen"><h2>Einheiten</h2><button class="link" data-a="eintragen">Eintragen</button></div>${l.length ? l.map((e) => `<button class="eintrag" data-a="bearbeiten" data-id="${esc(e.id)}"><span><strong>${P.TYPEN[e.typ]?.name || "Schwimmen"}</strong>${e.ort === "see" ? ", See" : ""}<br><span class="leise klein">${datumText(e.datum)}${e.gefuehl ? ", " + GEF[e.gefuehl] : ""}</span></span><span class="zahl" style="text-align:right">${m(e.meter || 0)}<br><span class="leise klein">${P.fmt(e.sekunden || 0)}</span></span></button>`).join("") : `<p class="leise" style="margin-top:.5rem">Noch nichts eingetragen. Deine erste Einheit wartet unter „Heute“.</p>`}</section></div>`;
+  const s = P.stand(db.log), w = wochenDaten(), l = [...s.log].reverse(), ab = db.startDatum || "0000";
+  const seit = s.log.filter((e) => e.datum >= ab);
+  return `<div class="seite stapel"><h1>Dein Weg zu 2000 m</h1>
+  <section class="karte"><p class="gross zahl">${s.laengste ? m(s.laengste) : "Los geht's"}</p><p>${s.laengste ? "deine längste Strecke ohne Pause" : "Nach deinem ersten Schwimmen steht hier, wie weit du ohne Pause kommst."}</p><div class="leine" role="img" aria-label="Trainingsstufe ${s.stufe + 1} von ${P.STUFEN.length}">${P.STUFEN.map((_, i) => `<span class="${i < s.stufe ? "da" : i === s.stufe ? "jetzt" : ""}"></span>`).join("")}</div><div class="reihe zwischen klein"><span>Du übst gerade ${s.strecke}-m-Stücke</span><strong>2000 m</strong></div></section>
+  <div class="kacheln"><div class="karte"><b class="zahl">${(seit.reduce((t, e) => t + (e.meter || 0), 0) / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} km</b>seit dem Start</div><div class="karte"><b class="zahl">${seit.length}</b>${seit.length === 1 ? "Einheit" : "Einheiten"}</div></div>
+  <section class="karte"><h2 style="margin-bottom:.8rem">Dauertempo pro 100 m</h2>${s.verlauf.length ? linie(s.verlauf) + `<p class="tipp klein leise">Weiter oben ist schneller. Gestrichelt: dein Ziel.</p>` : `<p class="leise">Erscheint nach deinem ersten Schwimmen. Bis dahin rechnet die App mit angenommenen ${P.fmt(s.css)}.</p>`}</section>
+  <section class="karte"><h2 style="margin-bottom:.8rem">Meter pro Woche</h2>${balken(w)}<p class="tipp klein leise">Tippe auf eine Woche für Details.</p></section>
+  <section><div class="reihe zwischen"><h2>Einheiten</h2><button class="link" data-a="eintragen">Eintragen</button></div>${l.length ? l.map((e) => `<button class="eintrag t-${e.typ}" data-a="bearbeiten" data-id="${esc(e.id)}"><span class="punkt">${ICO[e.typ]}</span><span class="mitte"><strong>${P.TYPEN[e.typ]?.name || "Schwimmen"}${e.ort === "see" ? " im See" : ""}</strong><br><span class="leise klein">${datumText(e.datum)}${e.gefuehl ? ", " + GEF[e.gefuehl] : ""}</span></span><span class="zahl" style="text-align:right"><strong>${m(e.meter || 0)}</strong><br><span class="leise klein">${P.fmt(e.sekunden || 0)}</span></span></button>`).join("") : `<p class="leise">Noch nichts eingetragen. Deine erste Einheit wartet unter „Heute“.</p>`}</section></div>`;
 }
 
 const pacing = () => `<table><thead><tr><th>Strecke</th><th>Uhr bei 1:58 / 100 m</th></tr></thead><tbody>${[500, 1000, 1500, 2000].map((d) => `<tr><td>${m(d)}</td><td>${P.fmt((d / 100) * P.RENNEN.zielpace)}</td></tr>`).join("")}</tbody></table>`;
 function vRennen() {
   const s = P.stand(db.log), p = P.phase(heute()), pr = P.prognose(s);
-  return `<div class="stapel"><header class="eng"><p class="leise">5. September 2027${p.tage > 0 ? `, noch ${p.tage} Tage` : ""}</p><h1>2000 m bei der Hölle von Q</h1></header>
-  <section class="tafel"><p class="leise">${pr ? "Prognose aus deinem letzten Test" : "Deine Zeit 2026"}</p><p class="gross zahl">${pr ? `${P.fmt(pr.von)} bis ${P.fmt(pr.bis)}` : P.fmt(P.RENNEN.letzteZeit)}</p><p class="leise" style="margin-top:.5rem">${pr ? (pr.bis < 2400 ? "Du liegst auf Kurs für unter 40 Minuten." : pr.von < 2400 ? "Unter 40 ist in Reichweite." : `Bis zum Ziel fehlen noch etwa ${Math.ceil(s.css - 119)} Sekunden pro 100 m.`) + " Das ist eine grobe Rechnung für gleichmäßiges Schwimmen ohne Neo und Umwege." : "Das waren 2:14 pro 100 m, Pausen und Brust eingerechnet. Für unter 40 Minuten fehlen 14 Sekunden pro 100 m. Eine Prognose gibt es nach dem ersten Tempotest."}</p></section>
+  const zeile = (n, sek, f, text) => `<div><span>${n}</span><strong class="zahl">${text || P.fmt(sek)}</strong><i style="--w:${(sek / 2800) * 100}%;--f:${f}"></i></div>`;
+  return `${buehne(`<div class="eng"><p><strong>Hölle von Q, 5. September 2027</strong></p><h1>${p.tage > 0 ? `Noch ${p.tage} Tage` : p.tage === 0 ? "Heute!" : "Geschafft"}</h1></div>`, true)}<div class="blatt stapel">
+  <section class="stapel"><h2>2000 m unter 40 Minuten</h2><div class="vergleich">${zeile("Deine Zeit 2026", P.RENNEN.letzteZeit, "var(--leise)")}${pr ? zeile("Prognose jetzt", (pr.von + pr.bis) / 2, "var(--wasser)", `${P.fmt(pr.von)} bis ${P.fmt(pr.bis)}`) : ""}${zeile("Dein Ziel", P.RENNEN.zielzeit, "var(--boje)", "unter 40:00")}</div><p class="leise">${pr ? (pr.bis < 2400 ? "Du liegst auf Kurs für unter 40 Minuten." : pr.von < 2400 ? "Unter 40 ist in Reichweite." : `Bis zum Ziel fehlen noch etwa ${Math.ceil(s.css - 119)} Sekunden pro 100 m.`) + " Die Prognose ist eine grobe Rechnung für gleichmäßiges Schwimmen ohne Neo und Umwege." : "2026 waren es 2:14 pro 100 m, Pausen und Brust eingerechnet. Für unter 40 Minuten fehlen 14 Sekunden pro 100 m. Eine Prognose gibt es nach dem ersten Tempotest."}</p></section>
   <section class="karte"><h2 style="margin-bottom:.6rem">Was in deinen 44:35 steckt</h2><table><thead><tr><th>2026 im See</th><th>Wirkung</th></tr></thead><tbody>${[["Neo getragen", "hat geholfen"], ["Pausen und Brust", "hat gebremst"], ["Kaltes Wasser, Wind", "hat gebremst"], ["Orientierung, keine Wenden", "hat gebremst"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</tbody></table><p style="margin-top:.7rem">Auf kurzen Stücken im Becken schwimmst du vermutlich schneller als 2:14 pro 100 m, etwa 2:05 bis 2:15. Was am meisten fehlt, ist die Ausdauer, das durchzuhalten.</p><p class="leise klein" style="margin-top:.4rem">Das ist eine Schätzung. Deine erste Einheit und der Tempotest ersetzen sie durch echte Werte.</p></section>
   <section class="karte"><h2 style="margin-bottom:.6rem">Dein Rennplan: 39:20</h2>${pacing()}<p class="leise klein" style="margin-top:.6rem">Mit 40 Sekunden Reserve für Bojen und Umwege.</p></section>
   <section class="karte stapel"><h2>So schwimmst du es</h2><ol><li>Vorher einschwimmen und Wasser in den Neo lassen.</li><li>Beim rollenden Start gehen immer vier Leute gleichzeitig ins Wasser. Deine Zeit beginnt erst mit dir, also stell dich ohne Stress im passenden Zeitblock an.</li><li>Die ersten 200 m bewusst ruhig, lang ausatmen.</li><li>Alle 6 bis 10 Züge nach vorne schauen. Such dir über der Boje einen Punkt an Land.</li><li>Ab 1500 m darfst du Druck machen.</li><li>Auf der letzten Geraden genau auf die Bojen achten. Wer sie falsch umschwimmt, riskiert eine Zeitstrafe.</li></ol></section>
@@ -113,26 +139,26 @@ function vRennen() {
 }
 
 function vWissen() {
-  return `<div class="stapel"><h1>Wissen</h1><section class="karte"><h2 style="margin-bottom:.5rem">Technikübungen</h2>${P.UEBUNGEN.map((u) => `<details><summary>${u.name}</summary><div class="eng"><p>${u.wie}</p><p class="leise">${u.wozu}</p></div></details>`).join("")}</section>
+  return `<div class="seite stapel"><h1>Technik und Wissen</h1><section class="karte"><h2 style="margin-bottom:.5rem">Übungen fürs Wasser</h2>${P.UEBUNGEN.map((u) => `<details><summary>${u.name}</summary><div class="eng"><p>${u.wie}</p><p class="leise">${u.wozu}</p></div></details>`).join("")}</section>
   <section class="karte"><h2 style="margin-bottom:.5rem">Hintergrund zum Plan</h2>${WISSEN.map((w) => `<details><summary>${w.titel}</summary><div class="stapel" style="gap:.6rem">${w.text.map((t) => `<p>${t}</p>`).join("")}<p class="klein">${w.quellen.map((q) => `<a href="${q.u}" target="_blank" rel="noopener">${q.t}</a>`).join("<br>")}</p></div></details>`).join("")}</section></div>`;
 }
 
 function vMehr() {
-  return `<div class="stapel"><h1>Einstellungen</h1>
+  return `<div class="seite stapel"><h1>Einstellungen</h1>
   <section class="karte stapel"><h2>Garmin</h2>${key() ? `<p>Verbunden über intervals.icu. Neue Einheiten kommen beim Öffnen der App automatisch an.</p>${syncZeile()}<button class="knopf" data-a="trennen">Verbindung trennen</button>` : `<ol><li>Auf <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> kostenlos ein eigenes Konto anlegen.</li><li>Dort unter Settings Garmin verbinden und den Upload geplanter Workouts erlauben.</li><li>Ganz unten bei Developer Settings den API-Key erzeugen und hier einfügen.</li></ol><form class="stapel" data-form="key"><div class="feld"><label for="key">API-Key</label><input id="key" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div><p class="fehler" role="alert"></p><button class="knopf haupt-k">Verbinden</button><p class="leise klein">Der Schlüssel bleibt auf diesem Handy und geht nur an intervals.icu. Dort sichert die App dann auch automatisch deine Angaben, also Gefühl, Schulter, Tests und Ausrüstung.</p></form>`}</section>
-  <section class="karte"><h2>Ausrüstung</h2>${["pullbuoy:Pullbuoy", "flossen:Flossen", "boje:Schwimmboje"].map((x) => { const [i, n] = x.split(":"); return `<label class="haken"><input type="checkbox" data-profil="${i}" ${db.profil[i] ? "checked" : ""}>${n}</label>`; }).join("")}</section>
+  <section class="karte"><h2>Ausrüstung</h2>${ausruestung((i) => `data-profil="${i}" ${db.profil[i] ? "checked" : ""}`)}</section>
   <section class="karte stapel"><h2>Sicherung</h2>${key() ? `<p>Läuft automatisch in deinem intervals.icu-Konto${db.gesichert ? `, zuletzt am ${new Date(db.gesichert).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr` : ""}. Auf einem neuen Handy gibst du nur den API-Key ein.</p>` : `<p class="leise">Sobald du intervals.icu verbindest, sichert die App von selbst. Bis dahin liegen deine Daten nur auf diesem Handy.</p>`}<details><summary>Zusätzlich als Datei</summary><div class="reihe"><button class="knopf" data-a="export">Sichern</button><button class="knopf" data-a="import">Wiederherstellen</button><input type="file" id="datei" accept="application/json,.json" hidden></div></details></section></div>`;
 }
 
 // ---------- Eintragen ----------
-function dialog(html) { const d = $("#dialog"); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function dialog(html, klasse = "") { const d = $("#dialog"); d.className = klasse; d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; }
 function formular(id) {
   const alt = db.log.find((e) => e.id === id);
   const { typ, einheit } = aktuelleEinheit();
   const e = alt || { datum: heute(), typ, ort: db.ort, meter: einheit.meter, rep: einheit.rep };
   const zeit = (n) => (n ? P.fmt(n) : "");
   dialog(`<form class="stapel" data-form="log" data-id="${esc(alt?.id || "")}"><h1>${alt && !alt.gefuehl ? "Wie war's?" : alt ? "Einheit bearbeiten" : "Einheit eintragen"}</h1>
-  <fieldset style="border:0;padding:0;margin:0" class="eng"><legend class="feldname">Gefühl</legend>${Object.entries({ leicht: "Leicht, da ging noch was", passt: "Genau richtig", hart: "Sehr hart", abbruch: "Abgebrochen" }).map(([k, n]) => `<label class="haken"><input type="radio" style="min-height:0" name="gefuehl" value="${k}" ${e.gefuehl === k ? "checked" : ""} required>${n}</label>`).join("")}</fieldset>
+  <fieldset class="gefuehl"><legend class="feldname">Wie hat es sich angefühlt?</legend>${[["leicht", "Leicht", 1], ["passt", "Genau richtig", 2], ["hart", "Sehr hart", 3], ["abbruch", "Abge&shy;brochen", 0]].map(([k, n, v]) => `<label><input type="radio" name="gefuehl" value="${k}" ${e.gefuehl === k ? "checked" : ""} required><i aria-hidden="true">${[1, 2, 3].map((h) => `<b class="${h <= v ? "v" : ""}" style="height:${h * 33}%"></b>`).join("")}</i>${n}</label>`).join("")}</fieldset>
   <label class="haken"><input type="checkbox" name="schulter" ${e.schulter ? "checked" : ""}>Schulter hat gezwickt</label>
   <div class="zwei"><div class="feld"><label for="f-typ">Einheit</label><select id="f-typ" name="typ">${Object.entries(P.TYPEN).map(([k, t]) => `<option value="${k}" ${k === e.typ ? "selected" : ""}>${t.name}</option>`).join("")}</select></div><div class="feld"><label for="f-dat">Datum</label><input id="f-dat" type="date" name="datum" value="${e.datum}" max="${heute()}" required></div>
   <div class="feld"><label for="f-m">Meter gesamt</label><input id="f-m" type="number" inputmode="numeric" name="meter" min="25" max="20000" value="${e.meter || ""}" required></div><div class="feld"><label for="f-z">Zeit (min:s)</label><input id="f-z" name="zeit" placeholder="45:00" value="${zeit(e.sekunden)}" required></div></div>
@@ -143,6 +169,13 @@ function formular(id) {
   <p class="fehler" role="alert"></p><button class="knopf haupt-k">Speichern</button><div class="reihe zwischen"><button type="button" class="link" data-a="zu">Abbrechen</button>${alt ? `<button type="button" class="link" data-a="loeschen" data-id="${esc(alt.id)}">Löschen</button>` : ""}</div></form>`);
   typFelder();
   if (alt?.garminId && key()) vorausfuellen(alt);
+}
+function jubel(e, neues) {
+  const woche = P.empfehlung(db.log, heute()).woche;
+  dialog(`<div class="stapel"><header class="buehne">${see(true)}<div class="text"><h1>${{ leicht: "Das lief richtig gut!", passt: "Genau richtig!", hart: "Durchgezogen!", abbruch: "Gut, dass du da warst." }[e.gefuehl]}</h1></div></header>
+  <div class="werte" style="margin:0"><div><b>${e.meter.toLocaleString("de-DE")}</b><span>Meter</span></div><div><b>${P.fmt(e.sekunden)}</b><span>Zeit</span></div><div><b>${woche}</b><span>diese Woche</span></div></div>
+  ${neues ? `<p class="hinweis"><strong>${neues}</strong></p>` : ""}<p>${e.gefuehl === "hart" || e.gefuehl === "abbruch" ? "Harte Tage gehören dazu. Erhol dich gut, der Plan läuft dir nicht weg." : woche >= 2 ? "Dein Wochenziel steht. Alles Weitere ist Bonus." : "Erhol dich gut. Die nächste Einheit wartet, bis du Lust hast."}</p>
+  <button class="knopf haupt-k ganz" data-a="zu">Weiter</button></div>`, "jubel");
 }
 function typFelder() {
   const f = $("#dialog form"); if (!f?.typ) return; const t = f.typ.value;
@@ -170,14 +203,15 @@ const FORM = {
     if (typ === "standort") { neu.testDist = +f.testDist.value; neu.testZeit = P.parseZeit(f.testZeit.value); if (!neu.testDist || !neu.testZeit) return fehler("Bitte Strecke und Zeit bis zur ersten Pause eintragen."); }
     else if (typ === "test") { neu.t400 = P.parseZeit(f.t400.value); neu.t200 = P.parseZeit(f.t200.value); const r = P.cssAusTest(neu.t400, neu.t200); if (r.fehler) return fehler(r.fehler); }
     else { neu.laengste = +f.laengste.value || null; if (neu.laengste > neu.meter) return fehler("Die längste Strecke kann nicht länger als die ganze Einheit sein."); }
-    const vorher = P.stand(db.log);
+    const vorher = P.stand(db.log), erstmals = !alt?.gefuehl;
     const akt = aktuelleEinheit(), g = db.geplant;
     // rep = Länge der geübten Wiederholungen, entscheidet über den Stufenaufstieg
     neu.rep = alt?.typ === typ && alt.rep ? alt.rep : g?.typ === typ && g.datum === neu.datum ? g.rep : akt.typ === typ ? akt.einheit.rep : typ === "strecke" ? vorher.strecke : typ === "tempo" ? Math.min(P.TEMPOSTUFEN[vorher.tempo], Math.max(50, vorher.strecke)) : 0;
     if (alt) Object.assign(alt, neu); else db.log.push({ id: crypto.randomUUID(), ort: db.ort, ...neu });
     typWahl = null; sichern(); baldSichern(); $("#dialog").close();
     const n = P.stand(db.log);
-    zeige(); toast(typ !== "standort" && n.strecke > vorher.strecke ? `Nächste Stufe: ab jetzt ${n.strecke}-m-Stücke. Stark!` : n.quelle === "test" && n.css < vorher.css ? `Dein Dauertempo ist jetzt ${P.fmt(n.css)} pro 100 m.` : "Gespeichert");
+    const neues = typ !== "standort" && n.strecke > vorher.strecke ? `Nächste Stufe: Ab jetzt übst du ${n.strecke}-m-Stücke.` : n.quelle === "test" && n.css < vorher.css ? `Dein Dauertempo ist jetzt ${P.fmt(n.css)} pro 100 m.` : "";
+    zeige(); if (erstmals) jubel(neu, neues); else toast(neues || "Gespeichert");
   },
   async key(f) {
     const k = f.key.value.trim(), b = $("button", f); b.disabled = true; $(".fehler", f).textContent = "";
@@ -222,11 +256,11 @@ function einstellungGeaendert() { db.einstellungenZeit = Date.now(); sichern(); 
 
 const AKTION = {
   tab(b) { tab = b.dataset.id; zeige(); scrollTo(0, 0); },
-  ort(b) { db.ort = b.dataset.id; sichern(); zeige(`[data-a=ort][data-id=${b.dataset.id}]`); },
-  dauer(b) { const d = b.dataset.id; db.modus = d === "vorgabe" ? "vorgabe" : "wahl"; if (d !== "vorgabe") db.minuten = +d; einstellungGeaendert(); zeige(`[data-a=dauer][data-id="${d}"]`); },
-  typ(b) { typWahl = b.dataset.id; zeige(`[data-a=typ][data-id=${b.dataset.id}]`); },
+  ort(b) { db.ort = b.dataset.id; sichern(); zeige(); blattAnpassen(`[data-a=ort][data-id=${b.dataset.id}]`); },
+  dauer(b) { const d = b.dataset.id; db.modus = d === "vorgabe" ? "vorgabe" : "wahl"; if (d !== "vorgabe") db.minuten = +d; einstellungGeaendert(); zeige(); blattAnpassen(`[data-a=dauer][data-id="${d}"]`); },
+  typ(b) { typWahl = b.dataset.id; zeige(); blattAnpassen(`[data-a=typ][data-id=${b.dataset.id}]`); },
   uebung(b) { const u = P.UEBUNGEN.find((x) => x.id === b.dataset.id); dialog(`<div class="stapel"><h1>${u.name}</h1><p>${u.wie}</p><p class="leise">${u.wozu}</p><button class="knopf" data-a="zu">Schließen</button></div>`); },
-  eintragen() { formular(); }, bearbeiten(b) { formular(b.dataset.id); }, zu() { $("#dialog").close(); },
+  anpassen() { blattAnpassen(); }, eintragen() { formular(); }, bearbeiten(b) { formular(b.dataset.id); }, zu() { $("#dialog").close(); },
   loeschen(b) {
     if (!confirm("Diese Einheit wirklich löschen?")) return;
     const e = db.log.find((x) => x.id === b.dataset.id); db.ignoriert.push(e.id, ...(e.garminId ? [e.garminId] : []));
@@ -246,6 +280,8 @@ const AKTION = {
   import() { $("#datei").click(); },
 };
 
+$("#dialog").addEventListener("click", (ev) => { if (ev.target.id === "dialog" && ev.clientY < ev.target.getBoundingClientRect().top) ev.target.close(); });
+$("#dialog").addEventListener("close", () => zeige());
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-a]"); if (b) AKTION[b.dataset.a](b); });
 document.addEventListener("submit", (ev) => { ev.preventDefault(); FORM[ev.target.dataset.form]?.(ev.target); });
 const tippe = (ev) => { const g = ev.target.closest?.("[data-tipp]"); if (g) g.closest("section").querySelector(".tipp").textContent = g.dataset.tipp; };

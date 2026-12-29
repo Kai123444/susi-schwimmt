@@ -1,7 +1,7 @@
 // intervals.icu: Garmin lädt automatisch dorthin, die App liest von dort (und schickt auf Wunsch Einheiten zurück).
 const BASIS = "https://intervals.icu/api/v1";
 
-async function anfrage(key, pfad, opt = {}) {
+export async function anfrage(key, pfad, opt = {}) {
   let r;
   try {
     r = await fetch(BASIS + pfad, { ...opt, headers: { Authorization: "Basic " + btoa("API_KEY:" + key), "Content-Type": "application/json" } });

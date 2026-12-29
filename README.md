@@ -1,10 +1,11 @@
 # Susi schwimmt
 
 Web-App (Android, installierbar, offline nutzbar) für das Ziel 2000 m unter 40 Minuten bei der Hölle von Q am 05.09.2027.
-Kein Server, keine Abhängigkeiten, kein Build. Alle Trainingsdaten liegen nur im Browser des Handys.
+Kein Server, keine Abhängigkeiten, kein Build. Trainingsdaten liegen im Browser des Handys und, sobald verbunden, als Sicherung im eigenen intervals.icu-Konto.
 
 - `plan.js` Trainingslogik (Stufen, Tests, Empfehlung, Einheiten), ohne Oberfläche
 - `sync.js` Garmin über intervals.icu (lesen, Einheit auf die Uhr schicken)
+- `sicherung.js` automatische Sicherung als Kalendernotizen am 01.01.2026 in intervals.icu
 - `app.js`, `style.css` Oberfläche, `wissen.js` Hintergrund mit Quellen, `sw.js` offline
 
 ## Starten und testen

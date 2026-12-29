@@ -1,5 +1,6 @@
 import * as P from "./plan.js";
 import * as S from "./sync.js";
+import * as B from "./sicherung.js";
 import { WISSEN } from "./wissen.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -39,7 +40,7 @@ function zeige(fokus) {
 function vStart() {
   return `<div class="stapel"><div class="eng"><h1>Hallo Susi! 2000 m unter 40 Minuten.</h1><p class="leise">Du schwimmst, wann du Zeit und Lust hast. Die App weiß immer, welche Einheit als Nächstes passt. Feste Termine gibt es nicht.</p></div>
   <form class="karte stapel" data-form="start"><h2>Was hast du an Ausrüstung?</h2><div>${["pullbuoy:Pullbuoy", "flossen:Flossen", "boje:Schwimmboje für den See"].map((x) => { const [i, n] = x.split(":"); return `<label class="haken"><input type="checkbox" name="${i}">${n}</label>`; }).join("")}</div>
-  <p class="leise klein">Nichts davon ist Pflicht. Deine Angaben bleiben auf diesem Handy. Wenn du gerade Schmerzen hast oder länger krank warst, kläre den Einstieg bitte ärztlich ab.</p>
+  <p class="leise klein">Nichts davon ist Pflicht. Deine Angaben bleiben auf diesem Handy, bis du intervals.icu verbindest. Wenn du gerade Schmerzen hast oder länger krank warst, kläre den Einstieg bitte ärztlich ab.</p>
   <button class="knopf haupt-k ganz">Los geht's</button></form></div>`;
 }
 
@@ -118,9 +119,9 @@ function vWissen() {
 
 function vMehr() {
   return `<div class="stapel"><h1>Einstellungen</h1>
-  <section class="karte stapel"><h2>Garmin</h2>${key() ? `<p>Verbunden über intervals.icu. Neue Einheiten kommen beim Öffnen der App automatisch an.</p>${syncZeile()}<button class="knopf" data-a="trennen">Verbindung trennen</button>` : `<ol><li>Auf <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> kostenlos ein eigenes Konto anlegen.</li><li>Dort unter Settings Garmin verbinden und den Upload geplanter Workouts erlauben.</li><li>Ganz unten bei Developer Settings den API-Key erzeugen und hier einfügen.</li></ol><form class="stapel" data-form="key"><div class="feld"><label for="key">API-Key</label><input id="key" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div><p class="fehler" role="alert"></p><button class="knopf haupt-k">Verbinden</button><p class="leise klein">Der Schlüssel bleibt auf diesem Handy und geht nur an intervals.icu.</p></form>`}</section>
+  <section class="karte stapel"><h2>Garmin</h2>${key() ? `<p>Verbunden über intervals.icu. Neue Einheiten kommen beim Öffnen der App automatisch an.</p>${syncZeile()}<button class="knopf" data-a="trennen">Verbindung trennen</button>` : `<ol><li>Auf <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> kostenlos ein eigenes Konto anlegen.</li><li>Dort unter Settings Garmin verbinden und den Upload geplanter Workouts erlauben.</li><li>Ganz unten bei Developer Settings den API-Key erzeugen und hier einfügen.</li></ol><form class="stapel" data-form="key"><div class="feld"><label for="key">API-Key</label><input id="key" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div><p class="fehler" role="alert"></p><button class="knopf haupt-k">Verbinden</button><p class="leise klein">Der Schlüssel bleibt auf diesem Handy und geht nur an intervals.icu. Dort sichert die App dann auch automatisch deine Angaben, also Gefühl, Schulter, Tests und Ausrüstung.</p></form>`}</section>
   <section class="karte"><h2>Ausrüstung</h2>${["pullbuoy:Pullbuoy", "flossen:Flossen", "boje:Schwimmboje"].map((x) => { const [i, n] = x.split(":"); return `<label class="haken"><input type="checkbox" data-profil="${i}" ${db.profil[i] ? "checked" : ""}>${n}</label>`; }).join("")}</section>
-  <section class="karte stapel"><h2>Sicherung</h2><p class="leise">Deine Daten liegen nur auf diesem Handy. Sichere sie ab und zu, vor allem vor einem Handywechsel. Der API-Key ist nicht enthalten.</p><div class="reihe"><button class="knopf" data-a="export">Sichern</button><button class="knopf" data-a="import">Wiederherstellen</button><input type="file" id="datei" accept="application/json,.json" hidden></div></section></div>`;
+  <section class="karte stapel"><h2>Sicherung</h2>${key() ? `<p>Läuft automatisch in deinem intervals.icu-Konto${db.gesichert ? `, zuletzt am ${new Date(db.gesichert).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr` : ""}. Auf einem neuen Handy gibst du nur den API-Key ein.</p>` : `<p class="leise">Sobald du intervals.icu verbindest, sichert die App von selbst. Bis dahin liegen deine Daten nur auf diesem Handy.</p>`}<details><summary>Zusätzlich als Datei</summary><div class="reihe"><button class="knopf" data-a="export">Sichern</button><button class="knopf" data-a="import">Wiederherstellen</button><input type="file" id="datei" accept="application/json,.json" hidden></div></details></section></div>`;
 }
 
 // ---------- Eintragen ----------
@@ -160,11 +161,12 @@ async function vorausfuellen(e, typ = e.typ) { // Abschnitte aus Garmin als Vors
 }
 
 const FORM = {
-  start(f) { for (const k of ["pullbuoy", "flossen", "boje"]) db.profil[k] = f[k].checked; db.start = true; db.startDatum = heute(); sichern(); navigator.storage?.persist?.(); zeige(); },
+  start(f) { for (const k of ["pullbuoy", "flossen", "boje"]) db.profil[k] = f[k].checked; db.start = true; db.startDatum = heute(); db.einstellungenZeit = 1; sichern(); // 1: eine vorhandene Sicherung hat Vorrang
+    navigator.storage?.persist?.(); zeige(); },
   log(f) {
     const alt = db.log.find((e) => e.id === f.dataset.id), fehler = (t) => ($(".fehler", f).textContent = t), typ = f.typ.value;
     const sek = P.parseZeit(f.zeit.value); if (!sek) return fehler("Bitte die Zeit als Minuten:Sekunden eintragen, zum Beispiel 45:00.");
-    const neu = { datum: f.datum.value, typ, meter: +f.meter.value, sekunden: sek, gefuehl: f.gefuehl.value, schulter: f.schulter.checked, laengste: null, testDist: null, testZeit: null, t400: null, t200: null };
+    const neu = { geaendert: Date.now(), datum: f.datum.value, typ, meter: +f.meter.value, sekunden: sek, gefuehl: f.gefuehl.value, schulter: f.schulter.checked, laengste: null, testDist: null, testZeit: null, t400: null, t200: null };
     if (typ === "standort") { neu.testDist = +f.testDist.value; neu.testZeit = P.parseZeit(f.testZeit.value); if (!neu.testDist || !neu.testZeit) return fehler("Bitte Strecke und Zeit bis zur ersten Pause eintragen."); }
     else if (typ === "test") { neu.t400 = P.parseZeit(f.t400.value); neu.t200 = P.parseZeit(f.t200.value); const r = P.cssAusTest(neu.t400, neu.t200); if (r.fehler) return fehler(r.fehler); }
     else { neu.laengste = +f.laengste.value || null; if (neu.laengste > neu.meter) return fehler("Die längste Strecke kann nicht länger als die ganze Einheit sein."); }
@@ -173,7 +175,7 @@ const FORM = {
     // rep = Länge der geübten Wiederholungen, entscheidet über den Stufenaufstieg
     neu.rep = alt?.typ === typ && alt.rep ? alt.rep : g?.typ === typ && g.datum === neu.datum ? g.rep : akt.typ === typ ? akt.einheit.rep : typ === "strecke" ? vorher.strecke : typ === "tempo" ? Math.min(P.TEMPOSTUFEN[vorher.tempo], Math.max(50, vorher.strecke)) : 0;
     if (alt) Object.assign(alt, neu); else db.log.push({ id: crypto.randomUUID(), ort: db.ort, ...neu });
-    typWahl = null; sichern(); $("#dialog").close();
+    typWahl = null; sichern(); baldSichern(); $("#dialog").close();
     const n = P.stand(db.log);
     zeige(); toast(typ !== "standort" && n.strecke > vorher.strecke ? `Nächste Stufe: ab jetzt ${n.strecke}-m-Stücke. Stark!` : n.quelle === "test" && n.css < vorher.css ? `Dein Dauertempo ist jetzt ${P.fmt(n.css)} pro 100 m.` : "Gespeichert");
   },
@@ -190,28 +192,45 @@ function empfohlenAm(datum) {
   return { typ: e.typ, rep: P.baueEinheit({ ...e, minuten: db.modus === "wahl" ? db.minuten : undefined, profil: db.profil }).rep };
 }
 
-async function abgleich(laut) {
-  if (!key() || laeuft || (!laut && Date.now() - letzterSync < 3e5)) return;
+// Reihenfolge: Sicherung lesen, Garmin holen, dann sichern. So ist auf einem neuen Handy zuerst alles Alte wieder da.
+let nochmal = false, uhrSichern;
+async function abgleich(laut, sofort) {
+  if (!key()) return;
+  if (laeuft) { nochmal ||= !!(laut || sofort); return; }
+  if (!laut && !sofort && Date.now() - letzterSync < 3e5) return;
   laeuft = true; syncFehler = ""; if (laut) zeige();
+  let n = 0;
   try {
-    const n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, geplant: db.geplant, empfohlen: empfohlenAm });
-    letzterSync = Date.now(); if (n) sichern();
-    if (n || laut) toast(n ? `${n} ${n === 1 ? "Einheit" : "Einheiten"} von Garmin übernommen` : "Alles aktuell");
+    let notizen = null, fehler = null;
+    try {
+      notizen = await B.holen(key());
+      let neu = false; for (const x of notizen) if (x.teil && B.einmischen(db, x.teil)) neu = true;
+      if (neu) sichern();
+    } catch (x) { fehler = x; }
+    n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, geplant: db.geplant, empfohlen: empfohlenAm });
+    if (n) sichern();
+    if (fehler) throw fehler;
+    await B.schreiben(key(), db, notizen);
+    letzterSync = Date.now(); db.gesichert = letzterSync; sichern();
+    if (n || laut) toast(n ? `${n} ${n === 1 ? "Einheit" : "Einheiten"} von Garmin übernommen` : "Alles aktuell und gesichert");
   } catch (x) { syncFehler = x.message; }
-  laeuft = false; if (!$("#dialog").open && !document.activeElement?.matches("input")) zeige();
+  laeuft = false; if (!$("#dialog").open && !document.activeElement?.matches("input:not([type=checkbox])")) zeige();
+  if (nochmal) { nochmal = false; abgleich(false, true); }
 }
+function baldSichern() { clearTimeout(uhrSichern); uhrSichern = setTimeout(() => abgleich(false, true), 1500); }
+function einstellungGeaendert() { db.einstellungenZeit = Date.now(); sichern(); baldSichern(); }
 
 const AKTION = {
   tab(b) { tab = b.dataset.id; zeige(); scrollTo(0, 0); },
   ort(b) { db.ort = b.dataset.id; sichern(); zeige(`[data-a=ort][data-id=${b.dataset.id}]`); },
-  dauer(b) { const d = b.dataset.id; db.modus = d === "vorgabe" ? "vorgabe" : "wahl"; if (d !== "vorgabe") db.minuten = +d; sichern(); zeige(`[data-a=dauer][data-id="${d}"]`); },
+  dauer(b) { const d = b.dataset.id; db.modus = d === "vorgabe" ? "vorgabe" : "wahl"; if (d !== "vorgabe") db.minuten = +d; einstellungGeaendert(); zeige(`[data-a=dauer][data-id="${d}"]`); },
   typ(b) { typWahl = b.dataset.id; zeige(`[data-a=typ][data-id=${b.dataset.id}]`); },
   uebung(b) { const u = P.UEBUNGEN.find((x) => x.id === b.dataset.id); dialog(`<div class="stapel"><h1>${u.name}</h1><p>${u.wie}</p><p class="leise">${u.wozu}</p><button class="knopf" data-a="zu">Schließen</button></div>`); },
   eintragen() { formular(); }, bearbeiten(b) { formular(b.dataset.id); }, zu() { $("#dialog").close(); },
   loeschen(b) {
     if (!confirm("Diese Einheit wirklich löschen?")) return;
-    const e = db.log.find((x) => x.id === b.dataset.id); if (e.garminId) db.ignoriert.push(e.garminId);
-    db.log = db.log.filter((x) => x !== e); sichern(); $("#dialog").close(); zeige();
+    const e = db.log.find((x) => x.id === b.dataset.id); db.ignoriert.push(e.id, ...(e.garminId ? [e.garminId] : []));
+    db.log = db.log.filter((x) => x !== e); sichern(); baldSichern(); $("#dialog").close(); zeige();
   },
   async uhr(b) {
     const { typ, einheit: x } = aktuelleEinheit(), d = heute(); b.disabled = true; b.textContent = "Wird geschickt …";
@@ -234,17 +253,18 @@ document.addEventListener("pointerover", tippe); document.addEventListener("focu
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
   if (t.name === "typ") { typFelder(); const e = db.log.find((x) => x.id === t.form.dataset.id); if (e?.garminId && key()) vorausfuellen(e, t.value); }
-  if (t.dataset.profil) { db.profil[t.dataset.profil] = t.checked; sichern(); }
+  if (t.dataset.profil) { db.profil[t.dataset.profil] = t.checked; einstellungGeaendert(); }
   if (t.id === "datei" && t.files[0]) {
     try {
       const n = JSON.parse(await t.files[0].text());
       if (n.v !== 1 || !Array.isArray(n.log) || !n.log.every((e) => /^\d{4}-\d\d-\d\d$/.test(e.datum) && P.TYPEN[e.typ])) throw 0;
-      if (confirm(`${n.log.length} Einheiten laden? Der jetzige Stand auf diesem Handy wird ersetzt.`)) { db = { ...structuredClone(LEER), ...n }; sichern(); zeige(); toast("Wiederhergestellt"); }
+      if (confirm(`${n.log.length} Einheiten laden? Der jetzige Stand auf diesem Handy wird ersetzt.`)) { db = { ...structuredClone(LEER), ...n }; sichern(); baldSichern(); zeige(); toast("Wiederhergestellt"); }
     } catch { toast("Das ist keine gültige Sicherung dieser App."); }
     t.value = "";
   }
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (!$("#dialog").open && !document.activeElement?.matches("input")) zeige(); abgleich(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (!$("#dialog").open && !document.activeElement?.matches("input:not([type=checkbox])")) zeige(); abgleich(); } });
 
+addEventListener("online", () => abgleich(false, true));
 zeige(); abgleich();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

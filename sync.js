@@ -1,4 +1,4 @@
-// intervals.icu: Garmin lädt automatisch dorthin, die App liest von dort (und schickt auf Wunsch Einheiten zurück).
+// intervals.icu: Garmin lädt automatisch dorthin, die App liest von dort.
 const BASIS = "https://intervals.icu/api/v1";
 
 export async function anfrage(key, pfad, opt = {}) {
@@ -27,7 +27,7 @@ export async function holeAbschnitte(key, id) {
 }
 
 // Neue Aktivitäten ins Log übernehmen. Gibt die Anzahl neuer oder ergänzter Einträge zurück.
-export function verschmelze(log, neue, { ignoriert = [], geplant = null, empfohlen = () => null } = {}) {
+export function verschmelze(log, neue, { ignoriert = [], empfohlen = () => null } = {}) {
   let n = 0;
   // älteste zuerst, damit die Empfehlung zum jeweiligen Tag stimmt; am selben Tag zählt die längste Einheit
   for (const a of [...neue].sort((x, y) => x.datum.localeCompare(y.datum) || y.meter - x.meter)) {
@@ -35,19 +35,10 @@ export function verschmelze(log, neue, { ignoriert = [], geplant = null, empfohl
     const hand = log.find((e) => e.datum === a.datum && !e.garminId);
     if (hand) Object.assign(hand, a);
     else {
-      const plan = log.some((e) => e.datum === a.datum) ? null : geplant?.datum === a.datum ? geplant : empfohlen(a.datum);
+      const plan = log.some((e) => e.datum === a.datum) ? null : empfohlen(a.datum);
       log.push({ id: "g" + a.garminId, typ: plan?.typ || "frei", rep: plan?.rep || 0, gefuehl: null, ...a });
     }
     n++;
   }
   return n;
-}
-
-export async function sendeEinheit(key, { datum, name, text, ort, eventId }) {
-  const body = JSON.stringify({ category: "WORKOUT", type: ort === "see" ? "OpenWaterSwim" : "Swim", start_date_local: datum + "T00:00:00", name, description: text });
-  if (eventId) {
-    try { return await anfrage(key, `/athlete/0/events/${eventId}`, { method: "PUT", body }); }
-    catch (x) { if (x.status !== 404) throw x; } // dort gelöscht: neu anlegen
-  }
-  return anfrage(key, "/athlete/0/events", { method: "POST", body });
 }

@@ -6,7 +6,7 @@ import { WISSEN } from "./wissen.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const LEER = { v: 1, log: [], profil: {}, modus: "vorgabe", minuten: 45, ort: "becken", geplant: null, ignoriert: [], start: false };
+const LEER = { v: 1, log: [], profil: {}, modus: "vorgabe", minuten: 45, ort: "becken", ignoriert: [], start: false };
 const DB = "susi.daten", KEY = "susi.intervalsKey";
 let db = lade(), tab = "heute", typWahl = null, laeuft = false, letzterSync = 0, syncFehler = "";
 
@@ -67,8 +67,8 @@ function vHeute() {
   if (db.ort === "see" && !db.profil.boje) hinweise.push("Du hast noch keine Schwimmboje angegeben. Bitte besorg dir vor dem ersten Mal im See eine.");
   const z = hauptteil(x).saetze[0], letzte = db.log.filter((l) => l.gefuehl).sort((a, b) => (a.datum < b.datum ? 1 : -1))[0], u = P.UEBUNGEN[s.anzahl % P.UEBUNGEN.length];
   return `<div class="seite stapel" style="gap:.75rem">
-  <section class="tafel t-${typ}"><button class="oeffnen" data-a="ablauf"><span class="reihe zwischen"><span class="marke">${ICO[typ]}${typ === e.typ ? "Dein nächstes Training" : "Deine Wahl"}</span>${ICO.weiter}</span><h2>${esc(x.name)}</h2><p>${m(x.meter)}, etwa <span data-min>${Math.round(x.sekunden / 60)}</span> Minuten</p><p>Hauptteil: ${z.n > 1 ? z.n + " × " : ""}${z.m} m</p></button>
-  <div class="stapel" style="gap:.5rem;margin-top:1rem">${key() ? `<button class="knopf ganz" data-a="uhr">${ICO.uhr}Auf die Uhr schicken</button>` : ""}<button class="knopf ganz ${key() ? "rand" : ""}" data-a="eintragen">Geschwommen, eintragen</button></div></section>
+  <section class="tafel t-${typ}"><button class="oeffnen" data-a="ablauf"><span class="reihe zwischen"><span class="marke">${ICO[typ]}${typ === e.typ ? "Dein nächstes Training" : "Deine Wahl"}</span>${ICO.weiter}</span><h2>${esc(x.name)}</h2><p>${m(x.meter)}, etwa <span data-min>${Math.round(x.sekunden / 60)}</span> Minuten</p><p>Hauptteil: ${z.n > 1 ? z.n + " × " : ""}${z.m} m${z.n > 1 && z.pause ? `, je ${z.pause} s Pause` : ""}</p></button>
+  <button class="knopf ganz" style="margin-top:1rem" data-a="eintragen">Geschwommen, eintragen</button></section>
   ${offen.map((l) => `<button class="bewerten" data-a="bearbeiten" data-id="${esc(l.id)}"><span><strong>Wie war's?</strong><br>${datumText(l.datum)}, ${m(l.meter || 0)} in ${P.fmt(l.sekunden || 0)}</span>${ICO.weiter}</button>`).join("")}
   ${hinweise.map((h) => `<p class="hinweis">${esc(h)}</p>`).join("")}
   <section class="karte stapel"><div class="reihe zwischen"><h2>Diese Woche</h2><span class="leise">${e.woche > 2 ? e.woche + " Einheiten" : e.woche + " von 2"}</span></div>${wochenleiste()}</section>
@@ -87,6 +87,7 @@ function blattAblauf() {
   <div class="werte" style="margin:0"><div><b>${x.meter.toLocaleString("de-DE")}</b><span>Meter</span></div><div><b>${Math.round(x.sekunden / 60)}</b><span>Minuten</span></div><div><b>${P.fmt(hauptteil(x).saetze[0].pace)}</b><span>pro 100 m</span></div></div>
   <ol class="ablauf">${x.blocks.map((b) => `<li class="${HAUPT.includes(b.titel) ? "h" : ""}"><h3>${esc(b.titel)}</h3>${b.saetze.map(satzHTML).join("")}</li>`).join("")}</ol>
   ${x.tipps.length ? `<div class="hinweis"><h3>Denk dran</h3><ul style="margin-top:.4rem">${x.tipps.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+  <div class="karte" style="background:var(--flaeche)"><h3>Mit deiner Uhr</h3><p style="margin-top:.4rem">${db.ort === "see" ? "Deine Uhr misst nur im Becken. Trag das Schwimmen im See danach mit „Geschwommen, eintragen“ selbst ein." : "Starte „Schwimmbad“ und stell 25 m ein. Drück bei jeder Pause einmal die Taste und noch einmal, wenn du weiterschwimmst. Dann stimmen deine Zeiten."}</p></div>
   <button class="knopf haupt-k ganz" data-a="zu">Schließen</button></div>`);
 }
 function blattAnpassen(fokus) {
@@ -153,7 +154,7 @@ function vWissen() {
 
 function vMehr() {
   return `<div class="seite stapel"><h1>Einstellungen</h1>
-  <section class="karte stapel"><h2>Garmin</h2>${key() ? `<p>Verbunden über intervals.icu. Neue Einheiten kommen beim Öffnen der App automatisch an.</p>${syncZeile()}<button class="knopf" data-a="trennen">Verbindung trennen</button>` : `<ol><li>Auf <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> kostenlos ein eigenes Konto anlegen.</li><li>Dort unter Settings Garmin verbinden und den Upload geplanter Workouts erlauben.</li><li>Ganz unten bei Developer Settings den API-Key erzeugen und hier einfügen.</li></ol><form class="stapel" data-form="key"><div class="feld"><label for="key">API-Key</label><input id="key" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div><p class="fehler" role="alert"></p><button class="knopf haupt-k">Verbinden</button><p class="leise klein">Der Schlüssel bleibt auf diesem Handy und geht nur an intervals.icu. Dort sichert die App dann auch automatisch deine Angaben, also Gefühl, Schulter, Tests und Ausrüstung.</p></form>`}</section>
+  <section class="karte stapel"><h2>Garmin</h2>${key() ? `<p>Verbunden über intervals.icu. Neue Einheiten kommen beim Öffnen der App automatisch an.</p>${syncZeile()}<button class="knopf" data-a="trennen">Verbindung trennen</button>` : `<ol><li>Auf <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> kostenlos ein eigenes Konto anlegen.</li><li>Dort unter Settings Garmin verbinden.</li><li>Ganz unten bei Developer Settings den API-Key erzeugen und hier einfügen.</li></ol><form class="stapel" data-form="key"><div class="feld"><label for="key">API-Key</label><input id="key" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></div><p class="fehler" role="alert"></p><button class="knopf haupt-k">Verbinden</button><p class="leise klein">Der Schlüssel bleibt auf diesem Handy und geht nur an intervals.icu. Dort sichert die App dann auch automatisch deine Angaben, also Gefühl, Schulter, Tests und Ausrüstung.</p></form>`}</section>
   <section class="karte"><h2>Ausrüstung</h2>${ausruestung((i) => `data-profil="${i}" ${db.profil[i] ? "checked" : ""}`)}</section>
   <section class="karte stapel"><h2>Sicherung</h2>${key() ? `<p>Läuft automatisch in deinem intervals.icu-Konto${db.gesichert ? `, zuletzt am ${new Date(db.gesichert).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr` : ""}. Auf einem neuen Handy gibst du nur den API-Key ein.</p>` : `<p class="leise">Sobald du intervals.icu verbindest, sichert die App von selbst. Bis dahin liegen deine Daten nur auf diesem Handy.</p>`}<details><summary>Zusätzlich als Datei</summary><div class="reihe"><button class="knopf" data-a="export">Sichern</button><button class="knopf" data-a="import">Wiederherstellen</button><input type="file" id="datei" accept="application/json,.json" hidden></div></details></section></div>`;
 }
@@ -197,7 +198,7 @@ async function vorausfuellen(e, typ = e.typ) { // Abschnitte aus Garmin als Vors
     const best = a.reduce((x, y) => (y.m > x.m ? y : x)), t4 = a.findLast((x) => x.m === 400);
     if (typ === "test" && t4) { setze("t400", P.fmt(t4.s)); const t2 = a.slice(a.indexOf(t4) + 1).find((x) => x.m === 200); if (t2) setze("t200", P.fmt(t2.s)); }
     if (typ === "standort") { setze("testDist", best.m); setze("testZeit", P.fmt(best.s)); }
-    $("#garmin-tipp").textContent = `Längster Abschnitt laut Garmin: ${best.m} m in ${P.fmt(best.s)}. Bitte kurz prüfen: Ohne Lap-Taste zählt Garmin Pausen mit.`;
+    $("#garmin-tipp").textContent = `Längster Abschnitt laut Garmin: ${best.m} m in ${P.fmt(best.s)}. Bitte kurz prüfen: Ohne Tastendruck in der Pause zählt die Uhr die Pause mit.`;
   } catch { /* nur ein Vorschlag, das Formular geht auch ohne */ }
 }
 
@@ -212,9 +213,9 @@ const FORM = {
     else if (typ === "test") { neu.t400 = P.parseZeit(f.t400.value); neu.t200 = P.parseZeit(f.t200.value); const r = P.cssAusTest(neu.t400, neu.t200); if (r.fehler) return fehler(r.fehler); }
     else { neu.laengste = +f.laengste.value || null; if (neu.laengste > neu.meter) return fehler("Die längste Strecke kann nicht länger als die ganze Einheit sein."); }
     const vorher = P.stand(db.log), erstmals = !alt?.gefuehl;
-    const akt = aktuelleEinheit(), g = db.geplant;
+    const akt = aktuelleEinheit();
     // rep = Länge der geübten Wiederholungen, entscheidet über den Stufenaufstieg
-    neu.rep = alt?.typ === typ && alt.rep ? alt.rep : g?.typ === typ && g.datum === neu.datum ? g.rep : akt.typ === typ ? akt.einheit.rep : typ === "strecke" ? vorher.strecke : typ === "tempo" ? Math.min(P.TEMPOSTUFEN[vorher.tempo], Math.max(50, vorher.strecke)) : 0;
+    neu.rep = alt?.typ === typ && alt.rep ? alt.rep : akt.typ === typ ? akt.einheit.rep : typ === "strecke" ? vorher.strecke : typ === "tempo" ? Math.min(P.TEMPOSTUFEN[vorher.tempo], Math.max(50, vorher.strecke)) : 0;
     if (alt) Object.assign(alt, neu); else db.log.push({ id: crypto.randomUUID(), ort: db.ort, ...neu });
     typWahl = null; sichern(); baldSichern(); $("#dialog").close();
     const n = P.stand(db.log);
@@ -249,7 +250,7 @@ async function abgleich(laut, sofort) {
       let neu = false; for (const x of notizen) if (x.teil && B.einmischen(db, x.teil)) neu = true;
       if (neu) sichern();
     } catch (x) { fehler = x; }
-    n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, geplant: db.geplant, empfohlen: empfohlenAm });
+    n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, empfohlen: empfohlenAm });
     if (n) sichern();
     if (fehler) throw fehler;
     await B.schreiben(key(), db, notizen);
@@ -273,14 +274,6 @@ const AKTION = {
     if (!confirm("Diese Einheit wirklich löschen?")) return;
     const e = db.log.find((x) => x.id === b.dataset.id); db.ignoriert.push(e.id, ...(e.garminId ? [e.garminId] : []));
     db.log = db.log.filter((x) => x !== e); sichern(); baldSichern(); $("#dialog").close(); zeige();
-  },
-  async uhr(b) {
-    const { typ, einheit: x } = aktuelleEinheit(), d = heute(); b.disabled = true; b.textContent = "Wird geschickt …";
-    try {
-      const r = await S.sendeEinheit(key(), { datum: d, name: "Susi: " + x.name, text: P.workoutText(x), ort: db.ort, eventId: db.geplant?.datum === d ? db.geplant.eventId : null });
-      db.geplant = { datum: d, typ, rep: x.rep, eventId: r.id }; sichern(); toast("Geplant. Jetzt kurz Garmin Connect öffnen, damit die Uhr es bekommt.");
-    } catch (f) { toast(f.message); }
-    zeige();
   },
   sync() { abgleich(true); },
   trennen() { if (confirm("Verbindung trennen? Deine Einheiten bleiben erhalten.")) { localStorage.removeItem(KEY); syncFehler = ""; zeige(); } },

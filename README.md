@@ -4,7 +4,7 @@ Web-App (Android, installierbar, offline nutzbar) für das Ziel 2000 m unter 40 
 Kein Server, keine Abhängigkeiten, kein Build. Trainingsdaten liegen im Browser des Handys und, sobald verbunden, als Sicherung im eigenen intervals.icu-Konto.
 
 - `plan.js` Trainingslogik (Stufen, Tests, Empfehlung, Einheiten), ohne Oberfläche
-- `sync.js` Garmin über intervals.icu (lesen, Einheit auf die Uhr schicken)
+- `sync.js` Garmin über intervals.icu (nur lesen; Susis vívoactive 3 zeigt keine Schwimmtrainings an, zeichnet sie aber auf)
 - `sicherung.js` automatische Sicherung als Kalendernotizen am 01.01.2026 in intervals.icu
 - `app.js`, `style.css`, `bilder.js` Oberfläche und Symbole, `wissen.js` Hintergrund mit Quellen, `sw.js` offline
 

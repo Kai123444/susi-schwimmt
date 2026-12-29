@@ -179,7 +179,7 @@ export function baueEinheit({ typ, stand: s, phase: p, minuten, ort = "becken", 
     { titel: "Technik", saetze: [technik(2, UEBUNGEN[4])] },
     { titel: "So weit du ruhig kommst", saetze: [satz(1, 400, ruhig, 120, "durchgehend kraulen, höchstens 400 m. Aufhören, wenn du anhalten musst")] },
     { titel: "Locker auffüllen", saetze: [satz(4, 50, locker, 25, "ruhig")] }, aus], 0,
-    ["Einfach mit der Garmin aufzeichnen und bei jeder Pause die Lap-Taste drücken.", "Es ist kein Wettkampf. Ruhig losschwimmen zählt mehr als schnell."]);
+    ["Einfach mit der Garmin aufzeichnen und in jeder Pause einmal die Taste an der Uhr drücken.", "Es ist kein Wettkampf. Ruhig losschwimmen zählt mehr als schnell."]);
 
   if (typ === "test") return fertig("Tempotest 400 und 200", [
     { titel: "Einschwimmen", saetze: [satz(1, 200, locker, 30, "locker"), satz(4, 50, css + 3, 20, "jede etwas schneller")] },
@@ -240,15 +240,8 @@ export function baueEinheit({ typ, stand: s, phase: p, minuten, ort = "becken", 
       : ["Wenn die Luft knapp wird, nicht anhalten: zehn Züge ganz langsam kraulen und lang ausatmen. Genau das brauchst du im See.", ...(m < s.strecke ? [`Für ${s.strecke} m am Stück brauchst du etwas mehr Zeit. Heute zählt die Einheit als Grundlage.`] : [])]);
 }
 
-// ---------- Prognose und Text für die Uhr ----------
+// ---------- Prognose ----------
 export function prognose(s) { // Dauertempo über 2000 m: CSS bis CSS + 4 %
   if (s.quelle !== "test") return null;
   return { von: s.css * 20, bis: s.css * 20 * 1.04 };
-}
-export function workoutText(e) { // intervals.icu: "mtr" = Meter, "m" = Minuten
-  return e.blocks.map((b) => b.saetze.map((x) => {
-    const zeilen = [`- ${x.m}mtr ${fmt(x.pace)}/100m Pace`];
-    if (x.pause) zeilen.push(`- ${x.pause}s intensity=rest`);
-    return `${b.titel}${x.n > 1 ? ` ${x.n}x` : ""}\n${zeilen.join("\n")}`;
-  }).join("\n\n")).join("\n\n");
 }

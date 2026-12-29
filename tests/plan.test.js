@@ -72,13 +72,9 @@ test("Zwei gute Einheiten pro Woche: 2000 m am Stück und Tests vor dem Rennen",
 test("Garmin: verknüpft Plan, ergänzt Handeintrag, keine Doppelten", () => {
   const log = [e("2027-01-05", "tempo", { gefuehl: "passt" })];
   const a = [{ garminId: "1", datum: "2027-01-05", meter: 900, sekunden: 1200 }, { garminId: "2", datum: "2027-01-07", meter: 1000, sekunden: 1300 }, { garminId: "3", datum: "2027-01-07", meter: 200, sekunden: 300 }];
-  const opt = { geplant: { datum: "2027-01-07", typ: "strecke", rep: 100 }, ignoriert: ["3"] };
+  const opt = { empfohlen: () => ({ typ: "strecke", rep: 100 }), ignoriert: ["3"] };
   assert.equal(verschmelze(log, a, opt), 2); assert.equal(verschmelze(log, a, opt), 0);
   assert.equal(log.length, 2); assert.equal(log[0].gefuehl, "passt"); assert.equal(log[0].meter, 900); assert.equal(log[1].typ, "strecke");
-});
-test("Text für die Uhr", () => {
-  const t = P.workoutText({ blocks: [{ titel: "Hauptteil", saetze: [{ n: 5, m: 100, pace: 130, pause: 20 }] }] });
-  assert.equal(t, "Hauptteil 5x\n- 100mtr 2:10/100m Pace\n- 20s intensity=rest");
 });
 test("Garmin ohne vorheriges Antippen: Empfehlung des Tages, Standort bleibt offen bis bestätigt", () => {
   const log = [], a = [{ garminId: "9", datum: "2027-01-05", meter: 1000, sekunden: 1400 }];

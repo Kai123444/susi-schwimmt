@@ -17,7 +17,7 @@ export const TYPEN = {
   strecke: { name: "Strecke", zweck: "Länger kraulen, ohne anzuhalten" },
   tempo: { name: "Tempo", zweck: "Dein Dauertempo schneller machen" },
   technik: { name: "Technik", zweck: "Mit weniger Kraft vorankommen" },
-  standort: { name: "Standort", zweck: "Herausfinden, wo du gerade stehst" },
+  standort: { name: "Erstes Mal", zweck: "Herausfinden, wie weit du gerade kraulen kannst" },
   test: { name: "Test", zweck: "400 m und 200 m auf Zeit" },
   frei: { name: "Frei geschwommen", zweck: "" },
 };
@@ -175,11 +175,11 @@ export function baueEinheit({ typ, stand: s, phase: p, minuten, ort = "becken", 
     return Math.min(Math.floor(frei / ((m * pace) / 100 + ps)), Math.floor(max / m));
   };
 
-  if (typ === "standort") return fertig("Standortbestimmung", [ein,
+  if (typ === "standort") return fertig("Erstes Schwimmen", [ein,
     { titel: "Technik", saetze: [technik(2, UEBUNGEN[4])] },
     { titel: "So weit du ruhig kommst", saetze: [satz(1, 400, ruhig, 120, "durchgehend kraulen, höchstens 400 m. Aufhören, wenn du anhalten musst")] },
     { titel: "Locker auffüllen", saetze: [satz(4, 50, locker, 25, "ruhig")] }, aus], 0,
-    ["Merk dir Strecke und Zeit bis zur ersten Pause.", "Es ist kein Wettkampf. Ruhig losschwimmen zählt mehr als schnell."]);
+    ["Einfach mit der Garmin aufzeichnen und bei jeder Pause die Lap-Taste drücken.", "Es ist kein Wettkampf. Ruhig losschwimmen zählt mehr als schnell."]);
 
   if (typ === "test") return fertig("Tempotest 400 und 200", [
     { titel: "Einschwimmen", saetze: [satz(1, 200, locker, 30, "locker"), satz(4, 50, css + 3, 20, "jede etwas schneller")] },

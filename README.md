@@ -23,7 +23,7 @@ Susi braucht ein eigenes intervals.icu-Konto mit verbundenem Garmin. Den API-Key
 
 ## Annahmen in der Logik
 
-- Startwert Dauertempo 2:12/100 m (Herleitung aus 44:35 im Jahr 2026 in `plan.js`), bis Standortbestimmung oder Test vorliegen
+- Startwert Dauertempo 2:12/100 m (Herleitung aus 44:35 im Jahr 2026 in `plan.js`), bis das erste Schwimmen oder ein Test vorliegt
 - Prognose = CSS × 20 bis CSS × 20 + 4 % (grobe Faustregel, nicht wissenschaftlich validiert)
 - Bis 400 m am Stück zwei Strecken-Einheiten auf eine Tempo-Einheit, danach im Wechsel
 - Nächste Stufe nach zwei gut bewerteten Einheiten, eine Stufe zurück nach zwei sehr harten oder ab 28 Tagen Pause

@@ -80,3 +80,11 @@ test("Text für die Uhr", () => {
   const t = P.workoutText({ blocks: [{ titel: "Hauptteil", saetze: [{ n: 5, m: 100, pace: 130, pause: 20 }] }] });
   assert.equal(t, "Hauptteil 5x\n- 100mtr 2:10/100m Pace\n- 20s intensity=rest");
 });
+test("Garmin ohne vorheriges Antippen: Empfehlung des Tages, Standort bleibt offen bis bestätigt", () => {
+  const log = [], a = [{ garminId: "9", datum: "2027-01-05", meter: 1000, sekunden: 1400 }];
+  verschmelze(log, a, { empfohlen: (d) => P.empfehlung(log, d) });
+  assert.equal(log[0].typ, "standort");
+  assert.equal(P.empfehlung(log, "2027-01-07").typ, "standort");
+  Object.assign(log[0], { testDist: 200, testZeit: 280 });
+  assert.equal(P.empfehlung(log, "2027-01-07").typ, "strecke");
+});

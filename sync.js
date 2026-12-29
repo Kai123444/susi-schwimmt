@@ -27,14 +27,15 @@ export async function holeAbschnitte(key, id) {
 }
 
 // Neue Aktivitäten ins Log übernehmen. Gibt die Anzahl neuer oder ergänzter Einträge zurück.
-export function verschmelze(log, neue, { ignoriert = [], geplant = null } = {}) {
+export function verschmelze(log, neue, { ignoriert = [], geplant = null, empfohlen = () => null } = {}) {
   let n = 0;
-  for (const a of [...neue].sort((x, y) => y.meter - x.meter)) {
+  // älteste zuerst, damit die Empfehlung zum jeweiligen Tag stimmt; am selben Tag zählt die längste Einheit
+  for (const a of [...neue].sort((x, y) => x.datum.localeCompare(y.datum) || y.meter - x.meter)) {
     if (ignoriert.includes(a.garminId) || log.some((e) => e.garminId === a.garminId)) continue;
     const hand = log.find((e) => e.datum === a.datum && !e.garminId);
     if (hand) Object.assign(hand, a);
     else {
-      const plan = geplant?.datum === a.datum && !log.some((e) => e.datum === a.datum) ? geplant : null;
+      const plan = log.some((e) => e.datum === a.datum) ? null : geplant?.datum === a.datum ? geplant : empfohlen(a.datum);
       log.push({ id: "g" + a.garminId, typ: plan?.typ || "frei", rep: plan?.rep || 0, gefuehl: null, ...a });
     }
     n++;

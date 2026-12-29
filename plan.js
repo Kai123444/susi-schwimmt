@@ -130,14 +130,14 @@ export function empfehlung(log, heute) {
   const erg = (typ, warum) => ({ typ, warum, hinweise, woche, pause, stand: s, phase: p });
 
   if (s.letzte?.schulter && pause < 21) return erg("technik", "Deine Schulter hat beim letzten Mal gezwickt. Deshalb heute ohne Tempo. Bei Schmerzen lass es ganz, und wenn es bleibt, lass sie ärztlich oder physiotherapeutisch anschauen.");
-  if (p.id !== "taper" && !s.log.some((e) => ["standort", "test"].includes(e.typ)))
+  if (p.id !== "taper" && !s.log.some((e) => (e.typ === "standort" && e.testDist) || (e.typ === "test" && e.t400)))
     return erg("standort", "Damit der Plan zu dir passt, schauen wir zuerst, wie weit du ruhig kraulen kannst.");
   if (p.id === "taper") {
     const zuletzt = s.log.findLast((e) => ["strecke", "tempo"].includes(e.typ))?.typ;
     return erg(zuletzt === "tempo" ? "strecke" : "tempo", "Das Rennen ist nah: weniger Meter, aber das Tempo bleibt.");
   }
-  const seitTest = s.log.slice(s.log.findLastIndex((e) => e.typ === "test") + 1).length;
-  const letzterTest = s.log.findLast((e) => e.typ === "test");
+  const seitTest = s.log.slice(s.log.findLastIndex((e) => e.typ === "test" && e.t400) + 1).length;
+  const letzterTest = s.log.findLast((e) => e.typ === "test" && e.t400);
   if (s.strecke >= 300 && (!letzterTest || (seitTest >= 8 && tageZwischen(letzterTest.datum, heute) >= 35)))
     return erg("test", letzterTest ? "Seit dem letzten Test hast du viel trainiert. Zeit zu sehen, was es gebracht hat." : "Du kommst jetzt weit genug für den ersten richtigen Tempotest.");
   if (woche >= 2) return erg("technik", "Zwei Einheiten hast du diese Woche schon. Diese hier ist Bonus und bleibt locker.");

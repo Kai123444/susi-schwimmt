@@ -47,7 +47,7 @@ const satzHTML = (x) => `<li><div class="menge">${x.n > 1 ? x.n + " × " : ""}${
 
 function vHeute() {
   const { e, typ, einheit: x } = aktuelleEinheit();
-  const offen = db.log.filter((l) => !l.gefuehl && l.typ !== "test" && P.tageZwischen(l.datum, heute()) <= 7);
+  const offen = db.log.filter((l) => !l.gefuehl && P.tageZwischen(l.datum, heute()) <= 7);
   const kreise = [0, 1, 2].map((i) => `<span class="bahn ${i < e.woche ? "voll" : ""} ${i === 2 ? "bonus" : ""}">${i < e.woche ? "✓" : ""}</span>`).join("");
   const taste = (a, id, an, n) => `<button data-a="${a}" data-id="${id}" aria-pressed="${an}">${n}</button>`;
   const typen = ["strecke", "tempo", "technik", ...(["test", "standort"].includes(e.typ) ? [e.typ] : [])];
@@ -137,7 +137,8 @@ function formular(id) {
   <div class="feld"><label for="f-m">Meter gesamt</label><input id="f-m" type="number" inputmode="numeric" name="meter" min="25" max="20000" value="${e.meter || ""}" required></div><div class="feld"><label for="f-z">Zeit (min:s)</label><input id="f-z" name="zeit" placeholder="45:00" value="${zeit(e.sekunden)}" required></div></div>
   <div class="stapel" data-nur="standort"><div class="zwei"><div class="feld"><label for="f-sd">Meter bis zur ersten Pause</label><input id="f-sd" type="number" inputmode="numeric" name="testDist" min="25" max="2000" value="${e.testDist || ""}"></div><div class="feld"><label for="f-sz">Zeit dafür (min:s)</label><input id="f-sz" name="testZeit" placeholder="4:40" value="${zeit(e.testZeit)}"></div></div></div>
   <div class="zwei" data-nur="test"><div class="feld"><label for="f-4">400 m (min:s)</label><input id="f-4" name="t400" placeholder="8:50" value="${zeit(e.t400)}"></div><div class="feld"><label for="f-2">200 m (min:s)</label><input id="f-2" name="t200" placeholder="4:10" value="${zeit(e.t200)}"></div></div>
-  <div class="feld" data-nur="sonst"><label for="f-l">Längste Kraulstrecke ohne Pause (freiwillig)</label><input id="f-l" type="number" inputmode="numeric" name="laengste" min="25" max="5000" value="${e.laengste || ""}"><span class="leise klein" id="garmin-tipp"></span></div>
+  <div class="feld" data-nur="sonst"><label for="f-l">Längste Kraulstrecke ohne Pause (freiwillig)</label><input id="f-l" type="number" inputmode="numeric" name="laengste" min="25" max="5000" value="${e.laengste || ""}"></div>
+  <p class="leise klein" id="garmin-tipp"></p>
   <p class="fehler" role="alert"></p><button class="knopf haupt-k">Speichern</button><div class="reihe zwischen"><button type="button" class="link" data-a="zu">Abbrechen</button>${alt ? `<button type="button" class="link" data-a="loeschen" data-id="${esc(alt.id)}">Löschen</button>` : ""}</div></form>`);
   typFelder();
   if (alt?.garminId && key()) vorausfuellen(alt);
@@ -146,20 +147,20 @@ function typFelder() {
   const f = $("#dialog form"); if (!f?.typ) return; const t = f.typ.value;
   f.querySelectorAll("[data-nur]").forEach((x) => (x.hidden = x.dataset.nur !== (["test", "standort"].includes(t) ? t : "sonst")));
 }
-async function vorausfuellen(e) { // Abschnitte aus Garmin als Vorschlag, Susi bestätigt
+async function vorausfuellen(e, typ = e.typ) { // Abschnitte aus Garmin als Vorschlag, Susi bestätigt
   try {
     const a = await S.holeAbschnitte(key(), e.garminId), f = $("#dialog form");
     if (!f || f.dataset.id !== e.id || !a.length) return;
     const setze = (n, w) => { if (w && !f[n].value) f[n].value = w; };
     const best = a.reduce((x, y) => (y.m > x.m ? y : x)), t4 = a.findLast((x) => x.m === 400);
-    if (e.typ === "test" && t4) { setze("t400", P.fmt(t4.s)); const t2 = a.slice(a.indexOf(t4) + 1).find((x) => x.m === 200); if (t2) setze("t200", P.fmt(t2.s)); }
-    if (e.typ === "standort") { setze("testDist", best.m); setze("testZeit", P.fmt(best.s)); }
-    $("#garmin-tipp").textContent = `Längster Abschnitt laut Garmin: ${best.m} m in ${P.fmt(best.s)}. Stimmt nur, wenn du bei Pausen die Lap-Taste gedrückt hast.`;
+    if (typ === "test" && t4) { setze("t400", P.fmt(t4.s)); const t2 = a.slice(a.indexOf(t4) + 1).find((x) => x.m === 200); if (t2) setze("t200", P.fmt(t2.s)); }
+    if (typ === "standort") { setze("testDist", best.m); setze("testZeit", P.fmt(best.s)); }
+    $("#garmin-tipp").textContent = `Längster Abschnitt laut Garmin: ${best.m} m in ${P.fmt(best.s)}. Bitte kurz prüfen: Ohne Lap-Taste zählt Garmin Pausen mit.`;
   } catch { /* nur ein Vorschlag, das Formular geht auch ohne */ }
 }
 
 const FORM = {
-  start(f) { for (const k of ["pullbuoy", "flossen", "boje"]) db.profil[k] = f[k].checked; db.start = true; sichern(); navigator.storage?.persist?.(); zeige(); },
+  start(f) { for (const k of ["pullbuoy", "flossen", "boje"]) db.profil[k] = f[k].checked; db.start = true; db.startDatum = heute(); sichern(); navigator.storage?.persist?.(); zeige(); },
   log(f) {
     const alt = db.log.find((e) => e.id === f.dataset.id), fehler = (t) => ($(".fehler", f).textContent = t), typ = f.typ.value;
     const sek = P.parseZeit(f.zeit.value); if (!sek) return fehler("Bitte die Zeit als Minuten:Sekunden eintragen, zum Beispiel 45:00.");
@@ -182,11 +183,18 @@ const FORM = {
   },
 };
 
+// Schwimmt Susi ohne vorher zu tippen, gilt die Einheit, die an dem Tag dran war. Sie kann es beim Bewerten ändern.
+function empfohlenAm(datum) {
+  if (datum < (db.startDatum || heute())) return null;
+  const e = P.empfehlung(db.log.filter((x) => x.datum < datum), datum);
+  return { typ: e.typ, rep: P.baueEinheit({ ...e, minuten: db.modus === "wahl" ? db.minuten : undefined, profil: db.profil }).rep };
+}
+
 async function abgleich(laut) {
   if (!key() || laeuft || (!laut && Date.now() - letzterSync < 3e5)) return;
   laeuft = true; syncFehler = ""; if (laut) zeige();
   try {
-    const n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, geplant: db.geplant });
+    const n = S.verschmelze(db.log, await S.holeSchwimmen(key(), db.log.some((e) => e.garminId) ? P.plusTage(heute(), -90) : "2026-08-01", P.plusTage(heute(), 1)), { ignoriert: db.ignoriert, geplant: db.geplant, empfohlen: empfohlenAm });
     letzterSync = Date.now(); if (n) sichern();
     if (n || laut) toast(n ? `${n} ${n === 1 ? "Einheit" : "Einheiten"} von Garmin übernommen` : "Alles aktuell");
   } catch (x) { syncFehler = x.message; }
@@ -225,7 +233,7 @@ const tippe = (ev) => { const g = ev.target.closest?.("[data-tipp]"); if (g) g.c
 document.addEventListener("pointerover", tippe); document.addEventListener("focusin", tippe);
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
-  if (t.name === "typ") typFelder();
+  if (t.name === "typ") { typFelder(); const e = db.log.find((x) => x.id === t.form.dataset.id); if (e?.garminId && key()) vorausfuellen(e, t.value); }
   if (t.dataset.profil) { db.profil[t.dataset.profil] = t.checked; sichern(); }
   if (t.id === "datei" && t.files[0]) {
     try {
